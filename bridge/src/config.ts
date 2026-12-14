@@ -42,7 +42,7 @@ const ENV_MAP: Array<[string, (c: any, v: string) => void]> = [
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, file = join(ultronHome(env), "bridge.json")): Config {
   let raw: any = {};
   try {
-    raw = JSON.parse(readFileSync(file, "utf8"));
+    raw = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
   } catch (e: any) {
     if (e.code !== "ENOENT") throw new Error(`Cannot read ${file}: ${e.message}`);
   }

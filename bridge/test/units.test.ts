@@ -100,6 +100,13 @@ describe("loadConfig", () => {
     expect(loadConfig({}, write(good)).officeId).toBe("office-1");
   });
 
+  it("loads a file that starts with a byte-order mark (Windows editors add one)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ultron-cfg-"));
+    const file = join(dir, "bridge.json");
+    writeFileSync(file, "\uFEFF" + JSON.stringify(good));
+    expect(loadConfig({}, file).officeId).toBe("office-1");
+  });
+
   it("environment variables override the file", () => {
     const cfg = loadConfig({ ULTRON_BRIDGE_OFFICE_ID: "other", ULTRON_BRIDGE_LAPTOP_PASSWORD: "fromenv99" }, write(good));
     expect(cfg.officeId).toBe("other");
