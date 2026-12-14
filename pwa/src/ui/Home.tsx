@@ -1,20 +1,74 @@
-import { useJobs, useCommandTexts } from "../state/data";
 import type { Session } from "../lib/jobService";
 import type { JobSummary } from "../lib/jobs";
+import { useAppData } from "../state/app";
 import { Composer } from "./Composer";
 import { InstallHint } from "./InstallHint";
-import { StateBadge, formatWhen } from "./common";
+import { EmptyState, ErrorNote, formatAgo, formatWhen, NeedsYou, SkeletonCards, StateBadge } from "./common";
+import { Icon } from "./icons";
 
-function JobRow({ job, text }: { job: JobSummary; text: string | null | undefined }) {
-  const needsApproval = job.state === "awaiting_approval";
-  const label = text === undefined ? "…" : text === null ? "Command sent from another device" : text;
+const HOME_LIMIT = 12;
+
+function LaptopCard() {
+  const { laptop, rawStatus, now, snapshot } = useAppData();
+  const heartbeat = rawStatus?.heartbeatAt ?? null;
+  const queued = rawStatus?.queueDepth ?? 0;
+  let title = "Checking laptop…";
+  let sub = "";
+  let tone = "unknown";
+  switch (laptop.kind) {
+    case "online":
+      tone = laptop.activity === "busy" ? "busy" : "online";
+      title = laptop.activity === "busy" ? "Laptop online · working" : laptop.activity === "stopping" ? "Laptop online · stopping" : "Laptop online";
+      sub = laptop.activity === "busy" ? "Ultron is running a task." : "Ready for your next task.";
+      break;
+    case "core_down":
+      tone = "offline";
+      title = "Ultron is not running";
+      sub = "The laptop is on, but the Ultron core is not connected.";
+      break;
+    case "offline":
+      tone = "offline";
+      title = "Laptop offline";
+      sub = "Tasks you send will wait until it is back.";
+      break;
+    case "unknown":
+      break;
+  }
+  return (
+    <section className={`card laptop-card ${tone}`} aria-label="Laptop status">
+      <span className="laptop-ico" aria-hidden="true">
+        <Icon name="laptop" size={24} />
+      </span>
+      <div className="laptop-text">
+        <strong>{title}</strong>
+        <span className="muted small-text">
+          {sub}
+          {queued > 0 && laptop.kind === "online" ? ` ${queued} queued.` : ""}
+          {heartbeat && laptop.kind !== "unknown" ? ` Seen ${formatAgo(heartbeat, now)}.` : ""}
+        </span>
+      </div>
+      <span className="status-dot" aria-hidden="true" />
+      {snapshot.data?.paused === true && (
+        <a className="paused-banner" href="#/settings">
+          <Icon name="pause" size={16} /> Ultron is paused — no new tasks start. Resume in Settings.
+        </a>
+      )}
+    </section>
+  );
+}
+
+function TaskCard({ job }: { job: JobSummary }) {
+  const { commands } = useAppData();
+  const info = commands.get(job.id);
+  const needs = job.state === "awaiting_approval";
+  const label = info === undefined ? "…" : info === null ? "Task sent from another device" : info.text;
   return (
     <li>
-      <a className={`job-row${needsApproval ? " attention" : ""}`} href={`#/job/${job.id}`}>
-        <span className={`job-text${text === null ? " muted" : ""}`}>{label}</span>
+      <a className={`job-card${needs ? " attention" : ""}`} href={`#/job/${job.id}`}>
+        <span className={`job-text${info === null ? " muted" : ""}`}>{label}</span>
         <span className="job-meta">
-          {needsApproval && <span className="badge approval-needed">Approval needed</span>}
           <StateBadge state={job.state} />
+          {needs && <NeedsYou />}
           <time className="muted">{formatWhen(job.createdAt)}</time>
         </span>
       </a>
@@ -23,27 +77,31 @@ function JobRow({ job, text }: { job: JobSummary; text: string | null | undefine
 }
 
 export function Home({ session }: { session: Session }) {
-  const { jobs, error } = useJobs(session);
-  const texts = useCommandTexts(session, jobs);
-  const pending = (jobs ?? []).filter((j) => j.state === "awaiting_approval");
+  const { tasks, jobsError, pending } = useAppData();
 
   return (
     <main className="screen">
+      <LaptopCard />
       {pending.length > 0 && (
-        <a className="card banner" href={`#/job/${pending[0]?.id ?? ""}`} role="alert">
-          <strong>{pending.length === 1 ? "1 job is waiting for your approval" : `${pending.length} jobs are waiting for your approval`}</strong>
-          <span>Review now →</span>
+        <a className="card banner" href="#/approvals" role="alert">
+          <span>
+            <strong>{pending.length === 1 ? "1 request is waiting for you" : `${pending.length} requests are waiting for you`}</strong>
+            <span className="muted small-text">Ultron pauses until you decide.</span>
+          </span>
+          <span className="banner-go">Review <Icon name="chevron" size={16} /></span>
         </a>
       )}
       <Composer session={session} />
       <InstallHint />
-      <h2 className="section-title">Latest jobs</h2>
-      {error && <p className="error-text" role="alert">{error}</p>}
-      {jobs === null && !error && <p className="muted">Loading…</p>}
-      {jobs !== null && jobs.length === 0 && <p className="muted">No jobs yet. Send your first command above.</p>}
+      <h2 className="section-title">Tasks</h2>
+      {jobsError && <ErrorNote>{jobsError}</ErrorNote>}
+      {tasks === null && !jobsError && <SkeletonCards count={3} />}
+      {tasks !== null && tasks.length === 0 && (
+        <EmptyState icon="home" title="No tasks yet">Send your first command above. Running and recent tasks appear here.</EmptyState>
+      )}
       <ul className="job-list">
-        {(jobs ?? []).map((j) => (
-          <JobRow key={j.id} job={j} text={texts.get(j.id)} />
+        {(tasks ?? []).slice(0, HOME_LIMIT).map((j) => (
+          <TaskCard key={j.id} job={j} />
         ))}
       </ul>
     </main>

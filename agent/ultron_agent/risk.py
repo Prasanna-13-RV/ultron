@@ -45,6 +45,15 @@ _DANGER = {
     "copilot_code": {"edit"},
 }
 
+def register(tool: str, read: tuple = (), danger: tuple = (), all_read: bool = False, all_danger: bool = False) -> None:
+    """Lets a tool module declare its own risk levels (anything not declared stays `write`).
+    read   = actions that only look; danger = actions that are hard to undo or act as the user."""
+    if all_read or read:
+        _READ[tool] = {"*"} if all_read else set(read)
+    if all_danger or danger:
+        _DANGER[tool] = {"*"} if all_danger else set(danger)
+
+
 _SECRET = re.compile(r"(pass(word)?|token|secret|api[_-]?key|credential|pin)\b", re.I)
 
 
@@ -57,6 +66,10 @@ class Risk:
 
 def _action(args: dict) -> str:
     return str(args.get("action") or args.get("mode") or "").strip().lower()
+
+
+def action_of(args: dict) -> str:
+    return _action(args or {})
 
 
 def level_for(tool: str, args: dict) -> str:

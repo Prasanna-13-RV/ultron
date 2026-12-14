@@ -21,6 +21,7 @@ from ultron_agent import paths
 class Link:
     def __init__(self, handler: Callable[[dict], None], port: int = 0, token: str | None = None):
         self._handler = handler
+        self.on_connection: Callable[[bool], None] | None = None   # called when the bridge connects / drops
         self.token = token or secrets.token_urlsafe(32)
         self.port = port or self._free_port()
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -51,6 +52,7 @@ class Link:
                 except Exception:
                     pass
             self._ws = ws
+            self._notify_connection(True)
             try:
                 while True:
                     raw = await ws.receive_text()
@@ -67,8 +69,16 @@ class Link:
             finally:
                 if self._ws is ws:
                     self._ws = None
+                    self._notify_connection(False)
 
         return app
+
+    def _notify_connection(self, connected: bool) -> None:
+        if self.on_connection:
+            try:
+                self.on_connection(connected)
+            except Exception:
+                pass
 
     # ── used by the runtime from any thread ──────────────────────────────────
     def send(self, msg: dict) -> None:

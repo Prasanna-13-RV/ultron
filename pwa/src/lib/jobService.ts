@@ -18,19 +18,25 @@ import { getDb } from "./firebase";
 import {
   buildApprovalDocument,
   buildJobDocument,
+  decodeEvents,
   JOB_LIST_LIMIT,
   newJobId,
   parseJob,
+  type ApprovalScope,
   type Decision,
+  type DisplayState,
   type JobDocument,
+  type JobOp,
   type JobSummary,
   type Mode,
   type RawEvent,
   type ResponseDocument,
+  type WorkflowRef,
 } from "./jobs";
 import type { DerivedKeys } from "./crypto";
 import { forgetCommand, rememberCommand } from "./store";
 import { parseStatus, type RawStatus } from "./status";
+import { controlTimeoutMs, interpretControl, type ControlObservation, type ControlOutcome, type ControlRequest } from "./control";
 
 const WRITE_TIMEOUT_MS = 20_000;
 
@@ -92,19 +98,26 @@ export interface PreparedJob {
   document: JobDocument;
   text: string;
   mode: Mode;
+  op: JobOp;
 }
 
-export async function prepareJob(session: Session, text: string, mode: Mode): Promise<PreparedJob> {
+export interface JobExtras {
+  op?: JobOp;
+  workflow?: WorkflowRef;
+  definition?: Record<string, unknown>;
+}
+
+export async function prepareJob(session: Session, text: string, mode: Mode, extras: JobExtras = {}): Promise<PreparedJob> {
   const jobId = newJobId();
-  const document = await buildJobDocument({ deviceId: session.deviceId, jobId, text, mode, keys: session.keys });
-  return { jobId, document, text: text.trim(), mode };
+  const document = await buildJobDocument({ deviceId: session.deviceId, jobId, text, mode, keys: session.keys, ...extras });
+  return { jobId, document, text: text.trim(), mode, op: extras.op ?? "run" };
 }
 
 /** Writes the job (create). Safe to call again with the same PreparedJob after a failure. */
 export async function sendPreparedJob(session: Session, job: PreparedJob): Promise<void> {
   const ref = doc(getDb(), "offices", session.officeId, "jobs", job.jobId);
   // Remember the plaintext first so the list can show it as soon as the snapshot arrives.
-  await rememberCommand({ jobId: job.jobId, text: job.text, mode: job.mode, at: job.document.createdAt }).catch(() => undefined);
+  await rememberCommand({ jobId: job.jobId, text: job.text, mode: job.mode, at: job.document.createdAt, op: job.op }).catch(() => undefined);
   try {
     await withTimeout(setDoc(ref, job.document), WRITE_TIMEOUT_MS);
   } catch (e) {
@@ -133,12 +146,14 @@ export async function sendApproval(
   jobId: string,
   approvalId: string,
   decision: Decision,
+  scope?: ApprovalScope,
 ): Promise<"sent" | "already_answered"> {
   const document: ResponseDocument = await buildApprovalDocument({
     deviceId: session.deviceId,
     jobId,
     approvalId,
     decision,
+    scope,
     keys: session.keys,
   });
   const ref = doc(getDb(), "offices", session.officeId, "jobs", jobId, "responses", approvalId);
@@ -154,6 +169,84 @@ export async function sendApproval(
     }
     throw e;
   }
+}
+
+// ---------------------------------------------------------------- control operations
+
+export interface ControlHooks {
+  /** Called when the laptop is waiting for the user's own approval of this control job (save/delete). */
+  onNeedsApproval?: () => void;
+  timeoutMs?: number;
+}
+
+/**
+ * Sends a control job through the normal encrypted job path and resolves with the laptop's answer.
+ * Never rejects: every failure is an outcome. On timeout the job is cancelled so an old laptop does not
+ * keep working on a label it took for a prompt.
+ */
+export async function runControl(session: Session, req: ControlRequest, hooks: ControlHooks = {}): Promise<ControlOutcome> {
+  let prepared: PreparedJob;
+  try {
+    prepared = await prepareJob(session, req.text, req.mode, { op: req.op, workflow: req.workflow, definition: req.definition });
+    await sendPreparedJob(session, prepared);
+  } catch (e) {
+    return { kind: "error", message: e instanceof Error && e.name === "JobInputError" ? e.message : describeFirestoreError(e) };
+  }
+  const jobId = prepared.jobId;
+  return new Promise<ControlOutcome>((resolve) => {
+    const obs: ControlObservation = { jobState: "queued", errorCode: null, result: null };
+    let settled = false;
+    let notified = false;
+    const unsubs: Unsubscribe[] = [];
+    const finish = (o: ControlOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      unsubs.forEach((u) => u());
+      resolve(o);
+    };
+    const evaluate = () => {
+      const o = interpretControl(req.op, obs);
+      if (o) finish(o);
+    };
+    const timer = setTimeout(() => {
+      void requestCancel(session, jobId).catch(() => undefined);
+      finish({ kind: "timeout" });
+    }, hooks.timeoutMs ?? controlTimeoutMs(req.op));
+    const onError = (e: unknown) => finish({ kind: "error", message: describeFirestoreError(e) });
+    unsubs.push(
+      subscribeJob(
+        session.officeId,
+        jobId,
+        (j) => {
+          if (j) {
+            obs.jobState = j.state as DisplayState;
+            obs.errorCode = j.errorCode;
+          }
+          if (j?.state === "awaiting_approval" && !notified) {
+            notified = true;
+            hooks.onNeedsApproval?.();
+          }
+          evaluate();
+        },
+        onError,
+      ),
+      subscribeEvents(
+        session.officeId,
+        jobId,
+        (raws) => {
+          void decodeEvents(raws, { deviceId: session.deviceId, jobId, keys: session.keys }).then((events) => {
+            if (settled) return;
+            for (const e of events) {
+              if (e.ok && e.kind === "result") obs.result = { status: e.status, text: e.text, data: e.data };
+            }
+            evaluate();
+          });
+        },
+        onError,
+      ),
+    );
+  });
 }
 
 // ---------------------------------------------------------------- subscriptions

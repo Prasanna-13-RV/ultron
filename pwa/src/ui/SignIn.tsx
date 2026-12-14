@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { describeAuthError, useAuth } from "../state/auth";
+import { Eye } from "./Eye";
 
 export function SignIn({ label }: { label: string }) {
   const { signIn } = useAuth();
@@ -23,7 +24,7 @@ export function SignIn({ label }: { label: string }) {
 
   return (
     <main className="screen center">
-      <div className="logo" aria-hidden="true">U</div>
+      <Eye size={72} className="hero" />
       <h1>ULTRON</h1>
       <p className="muted">Paired with <strong>{label}</strong>. Sign in with the owner account.</p>
       <form className="stack form" onSubmit={submit}>

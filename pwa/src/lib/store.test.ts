@@ -5,8 +5,10 @@ import {
   forgetCommand,
   getCommands,
   loadDevice,
+  loadPref,
   pruneCommands,
   rememberCommand,
+  savePref,
   saveDevice,
   wipeAll,
 } from "./store";
@@ -44,6 +46,22 @@ describe("device store", () => {
 });
 
 describe("remembered commands", () => {
+  it("keeps the op of control jobs and works for commands saved without one", async () => {
+    await rememberCommand({ jobId: "c1", text: "workflow.list", mode: "auto", at: 1, op: "workflow.list" });
+    await rememberCommand({ jobId: "c2", text: "old style", mode: "auto", at: 2 });
+    const m = await getCommands();
+    expect(m.get("c1")?.op).toBe("workflow.list");
+    expect(m.get("c2")?.op).toBeUndefined();
+  });
+
+  it("remembers workflow form values and wipeAll forgets them", async () => {
+    expect(await loadPref("wf:a")).toBeNull();
+    await savePref("wf:a", { url: "https://x" });
+    expect(await loadPref("wf:a")).toEqual({ url: "https://x" });
+    await wipeAll();
+    expect(await loadPref("wf:a")).toBeNull();
+  });
+
   it("stores, reads and forgets by jobId", async () => {
     await rememberCommand({ jobId: "j1", text: "one", mode: "auto", at: 1 });
     await rememberCommand({ jobId: "j2", text: "two", mode: "local", at: 2 });

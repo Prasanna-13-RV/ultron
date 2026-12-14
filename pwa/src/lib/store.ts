@@ -2,9 +2,10 @@
 // memory of the plaintext commands this phone sent (job text is encrypted in Firestore).
 
 export const DB_NAME = "ultron";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const DEVICE_STORE = "device";
 const COMMAND_STORE = "commands";
+const PREF_STORE = "prefs";
 const DEVICE_KEY = "current";
 const COMMAND_RETENTION_MS = 8 * 24 * 3600 * 1000; // the laptop deletes jobs after 7 days
 const MAX_COMMANDS = 200;
@@ -23,6 +24,8 @@ export interface StoredCommand {
   text: string;
   mode: "auto" | "local";
   at: number;
+  /** Absent on commands remembered by older versions of the app = a plain run. */
+  op?: string;
 }
 
 function open(): Promise<IDBDatabase> {
@@ -32,6 +35,7 @@ function open(): Promise<IDBDatabase> {
       const db = req.result;
       if (!db.objectStoreNames.contains(DEVICE_STORE)) db.createObjectStore(DEVICE_STORE);
       if (!db.objectStoreNames.contains(COMMAND_STORE)) db.createObjectStore(COMMAND_STORE, { keyPath: "jobId" });
+      if (!db.objectStoreNames.contains(PREF_STORE)) db.createObjectStore(PREF_STORE);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error("IndexedDB unavailable"));
@@ -77,6 +81,17 @@ export function wipeAll(): Promise<void> {
     // Another tab holding the DB open; it is closed on versionchange below, so just wait.
     req.onblocked = () => undefined;
   });
+}
+
+// ---------------------------------------------------------------- small preferences (e.g. last workflow values)
+
+export async function savePref(key: string, value: Record<string, string>): Promise<void> {
+  await run(PREF_STORE, "readwrite", (s) => s.put(value, key));
+}
+
+export async function loadPref(key: string): Promise<Record<string, string> | null> {
+  const v = await run<Record<string, string>>(PREF_STORE, "readonly", (s) => s.get(key));
+  return v && typeof v === "object" ? v : null;
 }
 
 // ---------------------------------------------------------------- remembered commands

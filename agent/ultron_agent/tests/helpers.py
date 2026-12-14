@@ -8,11 +8,12 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from ultron_agent import crypto, paths
+from ultron_agent import crypto, operator_tools, paths
 from ultron_agent.devices import DeviceRegistry
 from ultron_agent.jobstore import JobStore
 from ultron_agent.router import Router, ScriptedModel
 from ultron_agent.runtime import Runtime
+from ultron_agent.workflows import WorkflowStore
 
 
 def wait_for(cond, timeout: float = 15.0, step: float = 0.05):
@@ -58,18 +59,29 @@ class Phone:
         self.rt, self.device, self.outbox = runtime, device, outbox
 
     def send_job(self, text: str, mode: str = "auto", job_id: str | None = None, ts: int | None = None,
-                 key: bytes | None = None, device_id: str | None = None, origin: str = "pwa") -> str:
+                 key: bytes | None = None, device_id: str | None = None, origin: str = "pwa",
+                 op: str | None = None, **extra) -> str:
         job_id = job_id or crypto.new_id()
         now = int(time.time() * 1000)
-        env = crypto.seal(key or self.device.key, crypto.C2L, self.device.id, job_id, "job",
-                          {"text": text, "ts": ts or now, "mode": mode})
+        payload = {"text": text, "ts": ts or now, "mode": mode, **extra}
+        if op is not None:
+            payload["op"] = op
+        env = crypto.seal(key or self.device.key, crypto.C2L, self.device.id, job_id, "job", payload)
         self.rt.handle({"op": "job", "jobId": job_id, "deviceId": device_id or self.device.id, "origin": origin,
                         "createdAt": now, "expiresAt": now + 600_000, "env": env})
         return job_id
 
-    def respond(self, job_id: str, approval_id: str, decision: str, key: bytes | None = None) -> None:
+    def control(self, op: str, **extra) -> str:
+        """A control job (workflow.list, snapshot, pause…); the text is just a label, like the PWA sends."""
+        return self.send_job(op, op=op, **extra)
+
+    def respond(self, job_id: str, approval_id: str, decision: str, key: bytes | None = None,
+                scope: str | None = None) -> None:
+        payload = {"decision": decision, "ts": int(time.time() * 1000)}
+        if scope is not None:
+            payload["scope"] = scope
         env = crypto.seal(key or self.device.key, crypto.C2L, self.device.id, job_id, "approval",
-                          {"decision": decision, "ts": int(time.time() * 1000)}, ref=approval_id)
+                          payload, ref=approval_id)
         self.rt.handle({"op": "response", "jobId": job_id, "approvalId": approval_id,
                         "deviceId": self.device.id, "env": env})
 
@@ -103,7 +115,7 @@ class Phone:
 class Env:
     """A runtime wired to temp storage, a scripted model and fake actions."""
 
-    def __init__(self, replies: list[dict], handlers: dict, approval_timeout: float = 30.0):
+    def __init__(self, replies: list[dict], handlers: dict, approval_timeout: float = 30.0, speak=None):
         self.tmp = tempfile.TemporaryDirectory()
         self._old_home = os.environ.get("ULTRON_HOME")
         os.environ["ULTRON_HOME"] = self.tmp.name
@@ -113,8 +125,13 @@ class Env:
         self.model = ScriptedModel(replies)
         self.devices = DeviceRegistry(base / "devices.json")
         self.store = JobStore(base / "agent.db")
+        self.workflows = WorkflowStore(base / "workflows", shipped=base / "shipped",
+                                       known_tools=lambda: operator_tools.tool_names(self.actions),
+                                       log=lambda *_: None)
         self.rt = Runtime(self.outbox.append, devices=self.devices, store=self.store, router=Router(self.model),
-                          approval_timeout=approval_timeout, actions=self.actions, log=lambda *_: None)
+                          approval_timeout=approval_timeout, actions=self.actions, log=lambda *_: None,
+                          speak=speak, workflows=self.workflows)
+        self.rt._models_cache = (time.monotonic() + 1e9, {"cloud": False, "local": False, "copilot": False})
         offer = self.devices.create_offer("Test phone")
         self.phone = Phone(self.rt, offer, self.outbox)
 

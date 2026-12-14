@@ -39,3 +39,17 @@ def reports_dir() -> Path:
 
 def config_file() -> Path:
     return home() / "agent.json"
+
+
+def workflows_dir() -> Path:
+    d = home() / "workflows"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def shipped_workflows_dir() -> Path:
+    return AGENT_ROOT / "workflows"
+
+
+def dashboard_file() -> Path:
+    return home() / "dashboard.json"

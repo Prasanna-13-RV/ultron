@@ -39,8 +39,14 @@ cd agent
 .\.venv\Scripts\python.exe -m ultron_agent serve
 ```
 
-Add your Gemini key through ULTRON's own settings (it writes `agent\config\api_keys.json`; never commit it), or install
+Add your Gemini key with the hidden `set-key` prompt above (it writes `agent\config\api_keys.json`; never commit it), or install
 Ollama for local-only mode. Try it without any cloud: `python -m ultron_agent run "list my Downloads folder"`.
+
+Open the laptop dashboard from the URL printed by `serve`. Under **System → AI connections**, select Gemini or
+GitHub Copilot CLI and use **Test** to check connectivity. Install and sign in to Copilot CLI separately on the laptop.
+The selection applies to phone tasks in auto mode and to the next model turn of running tasks; no automatic fallback
+is enabled by this selection. Both services send task content to their respective cloud providers. Local-only tasks
+use neither service.
 
 ## 3. Bridge
 
@@ -74,7 +80,9 @@ Import the `pwa/` folder in Vercel (framework: Vite), set the same four `VITE_FI
    address bar).
 3. Sign in with the **owner** account and send your first command. The `pair` window reports "Paired".
 
-Lost phone? `python -m ultron_agent devices` then `revoke <id>` — its commands are refused immediately.
+Lost phone? In the laptop dashboard, open **Devices → Remove**. New commands and approvals from that phone are
+refused; already accepted tasks are not cancelled, so cancel them separately. Alternatively, run
+`python -m ultron_agent devices` followed by `python -m ultron_agent revoke <id>`.
 
 ## Run order every day
 

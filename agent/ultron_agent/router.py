@@ -87,9 +87,30 @@ class Router:
     def __init__(self, scripted: ScriptedModel | None = None):
         self._scripted = scripted if scripted is not None else scripted_from_env()
 
+    @staticmethod
+    def _engine(name: str, system: str, turns: list, decls) -> dict:
+        if name == "gemini":
+            return brain.ask(system, turns, decls, include_providers=False)
+        from ultron_agent import copilot_brain
+        return copilot_brain.ask(system, turns, decls)
+
     def ask(self, system: str, turns: list, decls, mode: str = AUTO) -> dict:
         if self._scripted is not None:
             return self._scripted(system, turns, decls)
         if mode == LOCAL:
             return ask_local(system, turns, decls)
-        return brain.ask(system, turns, decls)
+        from ultron_agent import connections
+        engines = connections.order()
+        if not engines:
+            raise NoModel("every AI engine is switched off or not connected: open Settings > Connections on the "
+                          "laptop dashboard", transient=False)
+        errors, transient = [], False
+        for name in engines:
+            try:
+                reply = self._engine(name, system, turns, decls)
+                connections.note_used(name)
+                return reply
+            except NoModel as e:
+                errors.append(f"{connections.LABELS.get(name, name)}: {e}")
+                transient = transient or e.transient
+        raise NoModel(" | ".join(errors)[:600], transient=transient)

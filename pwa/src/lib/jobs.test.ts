@@ -42,6 +42,8 @@ const request = (over: Partial<ApprovalRequest> = {}): ApprovalRequest => ({
   summary: "Move 12 files",
   details: "mv a b",
   expiresAt: 10_000_000,
+  type: "approve",
+  scopes: ["once"],
   ...over,
 });
 

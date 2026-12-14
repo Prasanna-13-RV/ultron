@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>ULTRON</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="app">
+  <aside class="rail" aria-label="Primary">
+    <div class="brand">
+      <span class="eye-mark" aria-hidden="true"></span>
+      <span class="brand-name">ULTRON</span>
+    </div>
+    <nav class="nav">
+      <a href="#/command" data-route="command"><span class="ni" data-icon="command"></span><span class="nl">Command Center</span><span class="nbadge" id="nav-appr" hidden></span></a>
+      <a href="#/tasks" data-route="tasks"><span class="ni" data-icon="tasks"></span><span class="nl">Tasks</span></a>
+      <a href="#/workflows" data-route="workflows"><span class="ni" data-icon="workflow"></span><span class="nl">Workflows</span></a>
+      <a href="#/devices" data-route="devices"><span class="ni" data-icon="phone"></span><span class="nl">Devices</span></a>
+      <a href="#/system" data-route="system"><span class="ni" data-icon="cpu"></span><span class="nl">System</span></a>
+    </nav>
+    <div class="rail-foot"><span class="nl">Core </span><span class="mono" id="rail-version">—</span></div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="crumb" id="crumb">Command Center</div>
+      <div class="top-right">
+        <button type="button" class="pill pill-warn" id="top-appr" hidden></button>
+        <span class="pill" id="top-bridge"></span>
+        <span class="pill" id="top-state"></span>
+        <time class="clock mono" id="clock"></time>
+      </div>
+    </header>
+
+    <div class="banner" id="banner" role="alert" hidden></div>
+
+    <main id="main" tabindex="-1">
+
+      <!-- ── Command Center ───────────────────────────────────────────── -->
+      <section class="view" id="view-command" data-title="Command Center" hidden>
+        <h1 class="sr-only">Command Center</h1>
+        <div class="hero panel">
+          <div class="eye" id="eye" data-state="online" aria-hidden="true">
+            <span class="eye-glow"></span><span class="eye-ticks"></span><span class="eye-ring"></span>
+            <span class="eye-iris"></span><span class="eye-pupil"></span>
+          </div>
+          <div class="hero-text">
+            <p class="eyebrow">ULTRON CORE</p>
+            <p class="hero-state" id="hero-state">—</p>
+            <p class="hero-sub" id="hero-sub"></p>
+            <div class="hero-actions"><button type="button" class="btn btn-ghost" id="hero-pause"></button></div>
+          </div>
+          <dl class="stats">
+            <div class="stat"><dt>Running</dt><dd class="mono" id="stat-running">0</dd></div>
+            <div class="stat"><dt>Waiting for you</dt><dd class="mono" id="stat-waiting">0</dd></div>
+            <div class="stat"><dt>Done today</dt><dd class="mono" id="stat-done">0</dd></div>
+          </dl>
+        </div>
+
+        <div class="cols">
+          <div class="col-main">
+            <section class="panel" aria-labelledby="h-appr">
+              <header class="panel-h"><h2 id="h-appr">Approvals</h2><span class="count" id="appr-count"></span></header>
+              <div class="stack" id="approvals"></div>
+              <p class="empty" id="appr-empty"><span class="ei" data-icon="shield"></span>Nothing is waiting for you.</p>
+            </section>
+            <section class="panel" aria-labelledby="h-active">
+              <header class="panel-h"><h2 id="h-active">Active tasks</h2><span class="count" id="active-count"></span></header>
+              <div class="stack tight" id="active"></div>
+              <p class="empty" id="active-empty"><span class="ei" data-icon="bolt"></span>No tasks running. Send one from your phone.</p>
+            </section>
+          </div>
+          <section class="panel activity" aria-labelledby="h-act">
+            <header class="panel-h"><h2 id="h-act">Activity</h2><span class="live"><span class="live-dot"></span>Live</span></header>
+            <ol class="feed" id="activity"></ol>
+            <p class="empty" id="activity-empty"><span class="ei" data-icon="clock"></span>Events appear here as they happen.</p>
+          </section>
+        </div>
+      </section>
+
+      <!-- ── Tasks ────────────────────────────────────────────────────── -->
+      <section class="view" id="view-tasks" data-title="Tasks" hidden>
+        <header class="page-h">
+          <div><h1>Tasks</h1><p class="lede">The most recent tasks ULTRON has handled. Select one to see exactly what it did.</p></div>
+          <div class="seg" role="group" aria-label="Filter tasks" id="task-filter">
+            <button type="button" data-f="all" aria-pressed="true">All</button>
+            <button type="button" data-f="active" aria-pressed="false">Active</button>
+            <button type="button" data-f="done" aria-pressed="false">Done</button>
+            <button type="button" data-f="problem" aria-pressed="false">Failed</button>
+          </div>
+        </header>
+        <div class="panel flush">
+          <table class="table">
+            <thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Started</th><th scope="col" class="num">Duration</th></tr></thead>
+            <tbody id="task-rows"></tbody>
+          </table>
+          <p class="empty" id="tasks-empty"><span class="ei" data-icon="tasks"></span>No tasks yet.</p>
+        </div>
+      </section>
+
+      <!-- ── Workflows ────────────────────────────────────────────────── -->
+      <section class="view" id="view-workflows" data-title="Workflows" hidden>
+        <header class="page-h"><div><h1>Workflows</h1><p class="lede">Reusable jobs. You approve what a workflow may do once, when it starts.</p></div></header>
+        <section class="panel" id="wf-approvals-panel" aria-labelledby="h-wf-appr" hidden>
+          <header class="panel-h"><h2 id="h-wf-appr">Waiting for you</h2></header>
+          <div class="stack" id="approvals-wf"></div>
+        </section>
+        <div class="cards" id="wf-cards"></div>
+        <p class="empty panel" id="wf-empty"><span class="ei" data-icon="workflow"></span>No workflows are installed yet.</p>
+      </section>
+
+      <!-- ── Devices ──────────────────────────────────────────────────── -->
+      <section class="view" id="view-devices" data-title="Devices" hidden>
+        <header class="page-h"><div><h1>Devices</h1><p class="lede">Phones that can send commands to this laptop. Every message is end-to-end encrypted.</p></div></header>
+        <div class="cols cols-even">
+          <div class="col-main">
+            <div class="stack" id="device-list"></div>
+            <p class="empty panel" id="device-empty"><span class="ei" data-icon="phone"></span>No phones are paired yet. Follow “How to pair”.</p>
+          </div>
+          <section class="panel pair" aria-labelledby="h-pair">
+            <header class="panel-h"><h2 id="h-pair">How to pair</h2></header>
+            <ol class="steps">
+              <li>Open a terminal on this laptop.</li>
+              <li>Run the command below. It prints a QR code and a link.</li>
+              <li>Scan it with the phone you want to pair, within a few minutes.</li>
+            </ol>
+            <div class="codebox"><code class="mono" id="pair-cmd">.\.venv\Scripts\python.exe -m ultron_agent pair</code><button type="button" class="btn btn-ghost btn-sm" id="pair-copy"><span class="bi" data-icon="copy"></span>Copy</button></div>
+            <p class="hint">Run this from the <code>agent</code> folder.</p>
+            <p class="hint">Remove a phone using the button beside it. Pairing is started from the laptop terminal.</p>
+          </section>
+        </div>
+      </section>
+
+      <!-- ── System ───────────────────────────────────────────────────── -->
+      <section class="view" id="view-system" data-title="System" hidden>
+        <header class="page-h"><div><h1>System</h1><p class="lede">Control ULTRON, check which models are reachable, and see what the kill switch does.</p></div></header>
+        <div class="grid-2">
+          <section class="panel" aria-labelledby="h-ctl">
+            <header class="panel-h"><h2 id="h-ctl">Pause</h2></header>
+            <div class="pause-card" id="pause-card">
+              <p class="pause-state" id="pause-state"></p>
+              <p class="hint" id="pause-help"></p>
+              <button type="button" class="btn btn-big" id="pause-btn"></button>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="h-models">
+            <header class="panel-h"><h2 id="h-models">AI connections</h2></header>
+            <div class="field">
+              <label for="engine-select">Model for phone tasks</label>
+              <select id="engine-select">
+                <option value="auto" disabled>Choose an engine</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="copilot">GitHub Copilot CLI</option>
+              </select>
+            </div>
+            <p class="hint">Both send task content to their cloud provider. Local-only tasks never use either. A change also affects the next model turn of running tasks.</p>
+            <p class="hint">Gemini: in the agent folder, run <code>.\.venv\Scripts\python.exe -m ultron_agent set-key</code>. Copilot: sign in using <code>copilot</code> on this laptop.</p>
+            <ul class="rows" id="model-rows"></ul>
+          </section>
+          <section class="panel" aria-labelledby="h-voice">
+            <header class="panel-h"><h2 id="h-voice">Voice</h2></header>
+            <div class="row-switch">
+              <div><p class="row-title">Spoken replies</p><p class="hint" id="voice-hint"></p></div>
+              <button type="button" role="switch" class="switch" id="voice-switch" aria-checked="false" aria-label="Spoken replies" hidden><span class="knob"></span></button>
+              <span class="badge" id="voice-badge" hidden></span>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="h-about">
+            <header class="panel-h"><h2 id="h-about">About</h2></header>
+            <dl class="kv" id="about-kv"></dl>
+          </section>
+          <section class="panel span-2 kill" aria-labelledby="h-kill">
+            <header class="panel-h"><h2 id="h-kill"><span class="hi" data-icon="power"></span>Kill switch</h2></header>
+            <div class="kill-grid">
+              <div><h3>Pause</h3><p>Stops ULTRON starting new tasks or tool calls and refuses risky tools. Anything already running finishes its current step. Resume at any time from here or from your phone.</p></div>
+              <div><h3>Cancel a task</h3><p>Every active task has a Cancel button on the Command Center. Cancelling also withdraws any approval it was waiting on.</p></div>
+              <div><h3>Cut everything</h3><p>Closing the ULTRON process stops all work immediately. Remove an untrusted phone from Devices.</p></div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" role="region" aria-label="Notifications"></div>
+<div class="sr-only" id="announce" role="status" aria-live="polite"></div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+  <header class="drawer-h">
+    <div><p class="eyebrow">TASK</p><h2 id="drawer-title">Task</h2></div>
+    <button type="button" class="icon-btn" id="drawer-close" aria-label="Close"><span class="bi" data-icon="x"></span></button>
+  </header>
+  <div class="drawer-meta" id="drawer-meta"></div>
+  <h3 class="drawer-sub">What happened</h3>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
+
+<dialog class="dlg" id="dlg-wf" aria-labelledby="dlg-wf-title">
+  <form id="wf-form" novalidate>
+    <header class="dlg-h"><span class="tile" id="dlg-wf-icon"></span><div><h2 id="dlg-wf-title">Workflow</h2><p class="hint" id="dlg-wf-desc"></p></div></header>
+    <div class="dlg-b">
+      <div class="fields" id="wf-fields"></div>
+      <div class="grants" id="wf-grants-box">
+        <h3>This workflow will ask to use</h3>
+        <ul class="grant-list" id="wf-grants"></ul>
+        <p class="hint">You approve these once, when the workflow starts. Nothing runs until you do.</p>
+      </div>
+      <label class="check"><input type="checkbox" id="wf-local"><span>Keep this run on this laptop (no cloud model)</span></label>
+      <p class="form-error" id="wf-error" role="alert" hidden></p>
+    </div>
+    <footer class="dlg-f"><button type="button" class="btn btn-ghost" id="wf-cancel">Cancel</button><button type="submit" class="btn btn-primary" id="wf-run"><span class="bi" data-icon="play"></span>Run</button></footer>
+  </form>
+</dialog>
+
+<dialog class="dlg dlg-sm" id="dlg-confirm" aria-labelledby="confirm-title">
+  <div class="dlg-b">
+    <h2 id="confirm-title">Are you sure?</h2>
+    <p id="confirm-text" class="hint"></p>
+  </div>
+  <footer class="dlg-f"><button type="button" class="btn btn-ghost" id="confirm-no">Not now</button><button type="button" class="btn btn-primary" id="confirm-yes">Confirm</button></footer>
+</dialog>
+
+<!-- Icon library: cloned by js/dom.js icon(). Inline, no external files. -->
+<div hidden id="icons">
+<template id="i-command"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></template>
+<template id="i-tasks"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11"/><path d="m3 6 1.5 1.5L7 4.8M3 12l1.5 1.5L7 10.8M3 18l1.5 1.5L7 16.8"/></svg></template>
+<template id="i-workflow"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M9 6h4a2 2 0 0 1 2 2v7"/></svg></template>
+<template id="i-phone"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg></template>
+<template id="i-cpu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3"/></svg></template>
+<template id="i-shield"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6z"/></svg></template>
+<template id="i-alert"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg></template>
+<template id="i-check"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></template>
+<template id="i-x"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></template>
+<template id="i-pause"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></template>
+<template id="i-play"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 4.8v14.4a.6.6 0 0 0 .9.5l11.5-7.2a.6.6 0 0 0 0-1L8.4 4.3a.6.6 0 0 0-.9.5z"/></svg></template>
+<template id="i-clock"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></template>
+<template id="i-table"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></template>
+<template id="i-globe"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></template>
+<template id="i-mail"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg></template>
+<template id="i-file"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></template>
+<template id="i-chart"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-8"/></svg></template>
+<template id="i-tool"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5.5a4 4 0 0 0-4.8 5.2L4 17a2 2 0 0 0 3 3l6.3-6.2A4 4 0 0 0 18.5 9l-2.8 2.8-2.5-.5-.5-2.5z"/></svg></template>
+<template id="i-copy"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></template>
+<template id="i-offline"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 5-2.7M19 12.5a10 10 0 0 0-2.5-1.9M12 20h.01"/></svg></template>
+<template id="i-hand"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-2.5 0-4-1-5.5-3l-2.300-3.500a1.500 1.500 0 0 1 2.400-1.800L8 14"/></svg></template>
+<template id="i-bolt"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.500 4.500 13.500H11l-1 8 8.500-11H12z"/></svg></template>
+<template id="i-mic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg></template>
+<template id="i-cloud"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.500 4.500 0 0 1-.6-8.960A6 6 0 0 1 18 10.500 3.800 3.800 0 0 1 17.500 18z"/></svg></template>
+<template id="i-laptop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="11.500" rx="2"/><path d="M2 20h20"/></svg></template>
+<template id="i-info"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></template>
+<template id="i-ban"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.700 5.700l12.600 12.600"/></svg></template>
+<template id="i-spin"><svg class="ic spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg></template>
+<template id="i-ok"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.500 3 3 5-6"/></svg></template>
+<template id="i-fail"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg></template>
+<template id="i-dot"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4"/></svg></template>
+<template id="i-power"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.300 6.500a8 8 0 1 0 11.400 0"/></svg></template>
+<template id="i-chev"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></template>
+</div>
+</body>
+</html>

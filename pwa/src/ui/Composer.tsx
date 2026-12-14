@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 import { MAX_COMMAND_CHARS, JobInputError, type Mode } from "../lib/jobs";
-import { describeFirestoreError, prepareJob, sendPreparedJob, type PreparedJob, type Session } from "../lib/jobService";
+import { describeFirestoreError, type PreparedJob, type Session } from "../lib/jobService";
+import { useServices } from "../state/services";
 
 const STALE_PREPARED_MS = 10 * 60 * 1000;
 
 export function Composer({ session }: { session: Session }) {
+  const services = useServices();
   const [text, setText] = useState("");
   const [mode, setMode] = useState<Mode>("auto");
   const [busy, setBusy] = useState(false);
@@ -21,10 +23,10 @@ export function Composer({ session }: { session: Session }) {
       const reusable =
         job && job.text === text.trim() && job.mode === mode && Date.now() - job.document.createdAt < STALE_PREPARED_MS;
       if (!job || !reusable) {
-        job = await prepareJob(session, text, mode);
+        job = await services.prepareJob(session, text, mode);
         prepared.current = job;
       }
-      await sendPreparedJob(session, job);
+      await services.sendPreparedJob(session, job);
       prepared.current = null;
       setText("");
       setSentId(job.jobId);
@@ -43,7 +45,7 @@ export function Composer({ session }: { session: Session }) {
       <label className="sr-only" htmlFor="command">Command for your laptop</label>
       <textarea
         id="command"
-        rows={4}
+        rows={3}
         placeholder="What should your laptop do?"
         value={text}
         maxLength={MAX_COMMAND_CHARS + 200}
@@ -62,7 +64,7 @@ export function Composer({ session }: { session: Session }) {
             Auto
           </button>
           <button type="button" role="radio" aria-checked={mode === "local"} className={mode === "local" ? "on" : ""} onClick={() => setMode("local")}>
-            Local only
+            Local
           </button>
         </div>
         <span className={`counter${over ? " bad" : ""}`} aria-live="polite">{text.length}/{MAX_COMMAND_CHARS}</span>
@@ -77,7 +79,7 @@ export function Composer({ session }: { session: Session }) {
       )}
       {sentId && !error && (
         <p className="ok-text" role="status">
-          Sent. <a href={`#/job/${sentId}`}>Open job</a>
+          Sent. <a href={`#/job/${sentId}`}>Open task</a>
         </p>
       )}
       <button className="btn primary wide" disabled={!canSend} onClick={() => void send()}>

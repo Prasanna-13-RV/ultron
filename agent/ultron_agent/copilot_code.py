@@ -16,6 +16,7 @@ import subprocess
 from pathlib import Path
 
 from core import outcome
+from ultron_agent import copilot_cli
 
 TIMEOUT = 600
 MAX_FILES = 5000
@@ -62,8 +63,8 @@ def diff(before: dict, after: dict) -> tuple[list[str], list[str], list[str]]:
     return added, changed, removed
 
 
-def build_args(cli: str, action: str, prompt: str, model: str = "", workspace: str = "") -> list[str]:
-    args = [cli, "-p", prompt, "--no-ask-user", "--silent"]
+def policy_args(action: str, model: str = "", workspace: str = "") -> list[str]:
+    args: list[str] = []
     if model:
         args += ["--model", model]
     if action == "edit":
@@ -75,6 +76,10 @@ def build_args(cli: str, action: str, prompt: str, model: str = "", workspace: s
     for rule in _ALWAYS_DENY:
         args.append(f"--deny-tool={rule}")
     return args
+
+
+def build_args(cli: str, action: str, prompt: str, model: str = "", workspace: str = "") -> list[str]:
+    return [cli, "-p", prompt, "--no-ask-user", "--silent", *policy_args(action, model, workspace)]
 
 
 def run(action: str, workspace: str, prompt: str, model: str = "", runner=subprocess.run) -> str:
@@ -93,8 +98,8 @@ def run(action: str, workspace: str, prompt: str, model: str = "", runner=subpro
         return outcome.failed(name, str(e))
     before = snapshot(ws) if action == "edit" else {}
     try:
-        proc = runner(build_args(cli, action, prompt, model, str(ws)), cwd=str(ws), capture_output=True, text=True,
-                      encoding="utf-8", errors="replace", timeout=TIMEOUT, stdin=subprocess.DEVNULL)
+        proc = copilot_cli.invoke(prompt, policy_args(action, model, str(ws)), cwd=str(ws), timeout=TIMEOUT,
+                                  runner=runner, cli=cli)
     except subprocess.TimeoutExpired:
         extra = ""
         if action == "edit":

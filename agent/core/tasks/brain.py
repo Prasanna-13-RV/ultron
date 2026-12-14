@@ -137,7 +137,7 @@ def _ask_provider(model: str, system: str, turns: list, decls) -> dict:
                       for i, c in enumerate(calls or [])]}
 
 
-def ask(system: str, turns: list, decls: list | None) -> dict:
+def ask(system: str, turns: list, decls: list | None, include_providers: bool = True) -> dict:
     """One model turn: {"text": str, "calls": [...]}. Raises NoModel."""
     from core import gemini
     from core.action_loader import strip_meta
@@ -148,7 +148,7 @@ def ask(system: str, turns: list, decls: list | None) -> dict:
         ladder = [m for m in gemini._LADDERS[gemini.SMART]
                   if m != gemini.LIVE and not m.startswith(gemini.PROVIDER_PREFIX)]
         rungs = gemini.usable_rungs(ladder)
-    provider = list(gemini._provider_rungs(gemini.SMART))
+    provider = list(gemini._provider_rungs(gemini.SMART)) if include_providers else []
     rungs = (provider + rungs) if (provider and gemini._provider_first()) else (rungs + provider)
     if not rungs:
         raise NoModel("no Gemini key and no provider configured", transient=False)

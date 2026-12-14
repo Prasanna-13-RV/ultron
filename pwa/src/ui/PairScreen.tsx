@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDevice } from "../state/device";
 import type { PairingParse } from "../lib/pairing";
 import { wipe } from "../lib/pairing";
+import { Eye } from "./Eye";
 import { Splash } from "./Splash";
 
 /** Handles a freshly opened pairing link. The key is imported as non-extractable and wiped. */
@@ -78,7 +79,7 @@ export function PairingFlow({ offer, onDone }: { offer: PairingParse; onDone: ()
 export function NotPaired() {
   return (
     <main className="screen center">
-      <div className="logo" aria-hidden="true">U</div>
+      <Eye size={72} className="hero" />
       <h1>ULTRON</h1>
       <p>This phone is not paired with a laptop yet.</p>
       <ol className="steps">

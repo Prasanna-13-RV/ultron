@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   decodeEvents,
   decodeResponse,
-  resolveCommandText,
+  resolveCommandInfo,
+  type CommandInfo,
   type DecodedEvent,
   type JobSummary,
   type RawEvent,
@@ -19,6 +20,7 @@ import {
 } from "../lib/jobService";
 import type { RawStatus } from "../lib/status";
 import { getCommands, type StoredCommand } from "../lib/store";
+import type { JobFeed } from "../lib/inbox";
 
 /** undefined = not loaded yet, null = document does not exist */
 export function useLaptopStatus(officeId: string): { status: RawStatus | null | undefined; error: string | null } {
@@ -54,10 +56,10 @@ export function useJobs(session: Session): { jobs: JobSummary[] | null; error: s
   return { jobs, error };
 }
 
-/** jobId -> command text (null = sent from another device / unreadable). Missing key = still resolving. */
-export function useCommandTexts(session: Session, jobs: JobSummary[] | null): Map<string, string | null> {
-  const [texts, setTexts] = useState<Map<string, string | null>>(new Map());
-  const cache = useRef<Map<string, string | null>>(new Map());
+/** jobId -> command (null = sent from another device / unreadable). Missing key = still resolving. */
+export function useCommands(session: Session, jobs: JobSummary[] | null): Map<string, CommandInfo | null> {
+  const [texts, setTexts] = useState<Map<string, CommandInfo | null>>(new Map());
+  const cache = useRef<Map<string, CommandInfo | null>>(new Map());
   useEffect(() => {
     if (!jobs) return;
     let cancelled = false;
@@ -71,7 +73,7 @@ export function useCommandTexts(session: Session, jobs: JobSummary[] | null): Ma
       for (const job of jobs) {
         const cached = cache.current.get(job.id);
         if (cached !== undefined && cached !== null) continue;
-        cache.current.set(job.id, await resolveCommandText(job, remembered.get(job.id), session.deviceId, session.keys));
+        cache.current.set(job.id, await resolveCommandInfo(job, remembered.get(job.id), session.deviceId, session.keys));
       }
       if (!cancelled) setTexts(new Map(cache.current));
     })();
@@ -130,4 +132,86 @@ export function useJobDetail(session: Session, jobId: string): JobDetailData {
   }, [rawEvents, session, jobId]);
 
   return { job, events, responses, error };
+}
+
+const MAX_RETAINED_FEEDS = 30;
+
+/**
+ * Live events + our answers for a set of jobs. Subscriptions follow `ids`; when a job leaves the set its
+ * subscription is closed but what was decoded stays (the approvals history needs it) up to a small bound.
+ */
+export function useJobFeeds(session: Session, ids: readonly string[]): ReadonlyMap<string, JobFeed> {
+  const [feeds, setFeeds] = useState<ReadonlyMap<string, JobFeed>>(new Map());
+  const subs = useRef<Map<string, () => void>>(new Map());
+  const key = ids.join(",");
+
+  useEffect(() => {
+    const want = new Set(ids);
+    for (const [id, stop] of subs.current) {
+      if (!want.has(id)) {
+        stop();
+        subs.current.delete(id);
+      }
+    }
+    for (const jobId of want) {
+      if (subs.current.has(jobId)) continue;
+      let alive = true;
+      let raws: RawEvent[] = [];
+      let seqNo = 0;
+      const patch = (p: Partial<JobFeed>) =>
+        setFeeds((prev) => {
+          const next = new Map(prev);
+          const cur = next.get(jobId) ?? { events: [], responses: new Map() };
+          next.delete(jobId);
+          next.set(jobId, { ...cur, ...p });
+          while (next.size > MAX_RETAINED_FEEDS) {
+            const oldest = next.keys().next().value;
+            if (oldest === undefined || oldest === jobId) break;
+            next.delete(oldest);
+          }
+          return next;
+        });
+      const ctx = { deviceId: session.deviceId, jobId, keys: session.keys };
+      const onError = () => undefined; // the jobs list already surfaces connection errors
+      const un = [
+        subscribeEvents(
+          session.officeId,
+          jobId,
+          (r) => {
+            raws = r;
+            const mine = ++seqNo;
+            void decodeEvents(raws, ctx).then((events) => {
+              if (alive && mine === seqNo) patch({ events });
+            });
+          },
+          onError,
+        ),
+        subscribeResponses(
+          session.officeId,
+          jobId,
+          (list) => {
+            void Promise.all(list.map(async (r) => [r.approvalId, await decodeResponse(r.approvalId, r.env, ctx)] as const)).then((entries) => {
+              if (alive) patch({ responses: new Map(entries) });
+            });
+          },
+          onError,
+        ),
+      ];
+      subs.current.set(jobId, () => {
+        alive = false;
+        un.forEach((u) => u());
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, session]);
+
+  useEffect(
+    () => () => {
+      subs.current.forEach((stop) => stop());
+      subs.current.clear();
+    },
+    [],
+  );
+
+  return feeds;
 }

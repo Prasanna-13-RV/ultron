@@ -1,13 +1,7 @@
 import { useEffect, useState } from "react";
+import { parseRoute, type Route } from "../lib/nav";
 
-export type Route = { name: "home" } | { name: "job"; jobId: string } | { name: "settings" };
-
-export function parseRoute(hash: string): Route {
-  const m = /^#\/job\/([A-Za-z0-9_-]{8,64})\/?$/.exec(hash);
-  if (m && m[1]) return { name: "job", jobId: m[1] };
-  if (/^#\/settings\/?$/.test(hash)) return { name: "settings" };
-  return { name: "home" };
-}
+export { parseRoute, type Route };
 
 export function useRoute(): Route {
   const [hash, setHash] = useState(() => window.location.hash);

@@ -81,12 +81,37 @@ src/lib/crypto.ts       PROTOCOL section 3: HKDF, AES-GCM, AAD, base64url, ids (
 src/lib/pairing.ts      pairing fragment parsing/validation + one-shot hand-off
 src/lib/store.ts        IndexedDB: device + key handle, remembered plaintext commands
 src/lib/jobs.ts         pure job/event/approval logic (document shapes mirror firestore.rules)
+src/lib/control.ts      control ops (workflow.*, snapshot, pause/resume): request shapes, answer interpretation, cache
+src/lib/workflows.ts    workflow definitions, run-form validation, "New workflow" builder
+src/lib/inbox.ts        approvals inbox, history, deny-all flow, activity feed (pure)
+src/lib/nav.ts          hash routes, bottom-nav items and badge formatting
 src/lib/status.ts       laptop online/offline computation
 src/lib/firebase.ts     Firebase init (long-polling auto-detect, emulator switch)
-src/lib/jobService.ts   the only Firestore reads/writes (create job, cancel, approval response)
-src/state/              auth, device/keys, data hooks, hash routing
-src/ui/                 screens and components
+src/lib/jobService.ts   the only Firestore reads/writes (create job, cancel, approval response, control jobs)
+src/state/              auth, device/keys, data hooks, AppData (jobs/inbox/activity/snapshot), services, hash routing
+src/ui/                 screens and components (Home, Approvals, Workflows, Activity, Settings, job detail)
+src/preview/            dev-only fixtures preview (see below); not part of production builds
 ```
+
+## Tabs
+
+Bottom navigation: **Home** (laptop status, composer, tasks), **Approvals** (every pending request across tasks;
+*Approve once*, *Approve for this task* when the laptop offers it, *Deny*, hand-off *Continue*, workflow start
+*Run workflow*; bulk *Deny all* with a confirm step, never "approve all"), **Workflows** (list, run form, *New
+workflow*, delete), **Activity** (latest events of the 5 most recent tasks), **Settings** (laptop details,
+Pause/Resume, voice indicator, forget device, version/build).
+
+Workflows, pause/resume and the laptop snapshot are *control jobs*: ordinary encrypted jobs whose plaintext
+carries an extra `op` (docs/UPGRADE-CONTRACT.md section 1). Nothing outside the encrypted envelope changes, so the
+Firestore rules and job documents are untouched. Control jobs are hidden from the task lists. A laptop that does not
+know them answers with prose and no `data` (or rejects the job); the phone then shows "Update Ultron on the
+laptop" and stops sending control jobs for 10 minutes.
+
+### UI preview without a laptop
+
+`npm.cmd run dev`, then open `http://127.0.0.1:5173/?preview=1#/approvals` (also `#/`, `#/workflows`, `#/activity`,
+`#/settings`; add `&scene=empty|offline|legacy|paused`). It renders the real screens with fake data and never touches
+Firebase. The code is behind `import.meta.env.DEV` and is not in the production bundle.
 
 ## Tests
 
@@ -100,8 +125,9 @@ computation, event decryption failure handling, and the IndexedDB store (via `fa
 * Event/result text is rendered as plain text (React escaping, `white-space: pre-wrap`); there is no
   `dangerouslySetInnerHTML` anywhere.
 * An event that does not authenticate shows "Could not verify this message" and its content is discarded.
-* Approvals: only the newest request is shown; *Deny* is the prominent default; `danger` risk requires a
-  1-second press-and-hold to approve; after `expiresAt` the card shows "Expired — denied automatically".
+* Approvals: the newest request of each task is shown (inbox: one per task); *Deny* is the prominent default;
+  `danger` risk requires a 1-second press-and-hold to approve; *Approve for this task* is offered only for
+  write-level approvals whose `scopes` include `job`; after `expiresAt` the card shows "Expired — denied automatically".
 * The phone only writes what the rules allow: `jobs` create, `cancelRequested: true`, `responses` create.
 
 ## Known limitations
