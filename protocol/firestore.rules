@@ -1,0 +1,85 @@
+rules_version = '2';
+
+// Replace both UIDs (Firebase Console -> Authentication -> Users) and publish.
+// owner  = the account the phone signs in with.   laptop = the account the bridge signs in with.
+// Neither can do what the other can: the phone cannot fake laptop state, the laptop cannot create jobs.
+// Even so, every job and approval is end-to-end encrypted — these rules are the second wall.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function owner()  { return request.auth != null && request.auth.uid == 'REPLACE_WITH_OWNER_UID'; }
+    function laptop() { return request.auth != null && request.auth.uid == 'REPLACE_WITH_LAPTOP_UID'; }
+    function ms(t)    { return t.toMillis(); }
+    function isId(s)  { return s is string && s.matches('^[A-Za-z0-9_-]{8,64}$'); }
+    function isEnv(e) {
+      return e is map && e.keys().hasOnly(['v', 'n', 'c']) && e.v == 1
+        && e.n is string && e.n.size() == 16
+        && e.c is string && e.c.size() >= 22 && e.c.size() <= 90000;
+    }
+
+    match /offices/{officeId} {
+      allow read: if owner() || laptop();
+
+      match /jobs/{jobId} {
+        allow read: if owner() || laptop();
+
+        allow create: if owner()
+          && isId(jobId)
+          && request.resource.data.keys().hasOnly(
+               ['v', 'deviceId', 'origin', 'state', 'createdAt', 'expiresAt', 'env', 'cancelRequested'])
+          && request.resource.data.v == 1
+          && isId(request.resource.data.deviceId)
+          && request.resource.data.origin == 'pwa'
+          && request.resource.data.state == 'queued'
+          && request.resource.data.cancelRequested == false
+          && request.resource.data.createdAt is number
+          && request.resource.data.expiresAt is number
+          && request.resource.data.expiresAt <= request.resource.data.createdAt + 86400000
+          && request.resource.data.createdAt > request.time.toMillis() - 900000
+          && request.resource.data.createdAt < request.time.toMillis() + 900000
+          && isEnv(request.resource.data.env);
+
+        // The phone may only ask for a cancel; the laptop may only move the job along.
+        allow update: if (owner()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cancelRequested'])
+            && request.resource.data.cancelRequested == true)
+          || (laptop()
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['state', 'claimedAt', 'updatedAt', 'finishedAt', 'eventCount', 'errorCode']));
+
+        allow delete: if laptop();
+
+        match /events/{seq} {
+          allow read: if owner() || laptop();
+          allow create: if laptop()
+            && seq.matches('^[0-9]{6}$')
+            && request.resource.data.keys().hasOnly(['seq', 'kind', 'deviceId', 'at', 'env'])
+            && request.resource.data.kind in ['progress', 'tool', 'approval_request', 'result', 'error']
+            && isEnv(request.resource.data.env);
+          allow update: if false;
+          allow delete: if laptop();
+        }
+
+        match /responses/{approvalId} {
+          allow read: if owner() || laptop();
+          allow create: if owner()
+            && isId(approvalId)
+            && request.resource.data.keys().hasOnly(['deviceId', 'at', 'env'])
+            && isId(request.resource.data.deviceId)
+            && isEnv(request.resource.data.env);
+          allow update: if false;
+          allow delete: if laptop();
+        }
+      }
+
+      match /status/laptop {
+        allow read: if owner() || laptop();
+        allow write: if laptop();
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

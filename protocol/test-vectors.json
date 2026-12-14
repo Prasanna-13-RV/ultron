@@ -1,0 +1,77 @@
+{
+  "description": "Interop vectors for ULTRON end-to-end encryption. See PROTOCOL.md section 3.",
+  "masterKeyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "masterKeyB64u": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "deviceId": "dev0123456789ABCD",
+  "jobId": "job0123456789ABCD",
+  "derived": {
+    "c2lHex": "86893adae4986c64a502d4f712c3e240976a104ea7288f3ffdeaa040f209a337",
+    "l2cHex": "2c1d0161a4eeb48612e91eb596e2fb72d495fa3176c30e86e3154a9aa0b9f198"
+  },
+  "cases": [
+    {
+      "name": "job command",
+      "direction": "c2l",
+      "kind": "job",
+      "ref": "",
+      "plaintext": {
+        "text": "organise my Downloads folder",
+        "ts": 1760000000000,
+        "mode": "auto"
+      },
+      "envelope": {
+        "v": 1,
+        "n": "AQEBAQEBAQEBAQEB",
+        "c": "hesBQWz_1TRu4VQ9ra7NwMs1oyKoS9t8L7CvCuVHQWO8igrx9pe0JPjfP8sTMeiD2YRBOR5zNWpCCHjIfLbbb5FxvAZu7qifu-mprjFoyRmLudX8cOSBhg"
+      },
+      "aad": "ultron/v1|c2l|dev0123456789ABCD|job0123456789ABCD|job|"
+    },
+    {
+      "name": "approval decision",
+      "direction": "c2l",
+      "kind": "approval",
+      "ref": "appr0123456789AB",
+      "plaintext": {
+        "decision": "approve",
+        "ts": 1760000001000
+      },
+      "envelope": {
+        "v": 1,
+        "n": "AgICAgICAgICAgIC",
+        "c": "pqyEXE7lQU_68sxzkKCxyBfM8hoGyHjBxynfsS_xTYHbv0uJ1urL-AMLbP4L6CFHhjB2lu26Wv1R"
+      },
+      "aad": "ultron/v1|c2l|dev0123456789ABCD|job0123456789ABCD|approval|appr0123456789AB"
+    },
+    {
+      "name": "progress event",
+      "direction": "l2c",
+      "kind": "event",
+      "ref": "1",
+      "plaintext": {
+        "text": "Listing files… ünïcode ✓"
+      },
+      "envelope": {
+        "v": 1,
+        "n": "AwMDAwMDAwMDAwMD",
+        "c": "AzJg7eZRGC8UbCk7OVNN16Ei3ss8JGC3HXpUtVr4QBGsAThXvhuUgq1mhfD4ivHoOOr3UU7UyY8K"
+      },
+      "aad": "ultron/v1|l2c|dev0123456789ABCD|job0123456789ABCD|event|1"
+    },
+    {
+      "name": "result event",
+      "direction": "l2c",
+      "kind": "event",
+      "ref": "7",
+      "plaintext": {
+        "status": "done",
+        "text": "Moved 12 files."
+      },
+      "envelope": {
+        "v": 1,
+        "n": "BAQEBAQEBAQEBAQE",
+        "c": "O4VYqtV4nYbgauS3sjMmE6pP9Xps6rU3ht1vCr6Uqy02DMRQXlwjEyf79kNklLb6XZV5Kn72SUARRA"
+      },
+      "aad": "ultron/v1|l2c|dev0123456789ABCD|job0123456789ABCD|event|7"
+    }
+  ]
+}

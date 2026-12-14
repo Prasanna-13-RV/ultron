@@ -1,0 +1,33 @@
+{
+  "name": "ultron-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Transport-only bridge between the ULTRON phone app (Firestore) and the local core (loopback WebSocket). Holds no keys.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --exclude test/rules/** --exclude test/emulator/**",
+    "test:rules": "npx --yes firebase-tools emulators:exec --only firestore --project ultron-test \"npx vitest run test/rules\"",
+    "test:emulator": "npx --yes firebase-tools emulators:exec --only firestore,auth --project ultron-test \"npx vitest run --no-file-parallelism test/emulator\""
+  },
+  "dependencies": {
+    "firebase": "^13.5.0",
+    "grammy": "^1.48.0",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

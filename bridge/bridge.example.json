@@ -1,0 +1,15 @@
+{
+  "firebase": {
+    "apiKey": "AIza…your web API key…",
+    "authDomain": "your-project.firebaseapp.com",
+    "projectId": "your-project",
+    "appId": "1:1234567890:web:abcdef"
+  },
+  "officeId": "my-office",
+  "laptop": { "email": "laptop@example.com", "password": "the laptop account's password" },
+  "telegram": {
+    "botToken": "123456789:AA…token from @BotFather…",
+    "allowedChatIds": [],
+    "pairingMode": true
+  }
+}
